@@ -360,9 +360,9 @@ def test_remove_tree_removes_what_the_account_owns_including_closed_directories(
 # #190: what `gh config set -h github.com <key>` can write, beside the credential state the
 # same file holds. The five steering keys were measured against `gh version 2.100.0`: asked for
 # each of the thirteen keys `gh config --help` listed at the time -- fourteen once 2.101.0 added
-# `clipboard` (#231), which is the one key `-h` refuses, and fifteen since 2.103.0 added
-# `expiring_credentials`, which it writes -- exactly these landed in `hosts.yml` and every other
-# went to `config.yml`.
+# `clipboard` (#231), which `-h` refuses, fifteen once 2.103.0 added `expiring_credentials`,
+# which it writes, and sixteen since 2.107.0 added `refresh_log_path`, which it refuses too --
+# exactly these landed in `hosts.yml` and every other went to `config.yml`.
 GH_HOSTS_PLANT = """github.com:
     oauth_token: gho_KEEPTHISCREDENTIAL0123456789012345
     user: nobody
@@ -603,7 +603,7 @@ def test_sweep_strips_the_gh_steering_keys_and_keeps_the_credential(tmp_path: Pa
     # Both levels gh writes them. `gh config set -h <host> <key>` mirrors into `users.<name>`
     # once the file names a user, creating the subtree if it has to, so a host-level-only sweep
     # would leave a complete second copy of every planted key. Those copies are measured inert
-    # on this gh -- but so are twelve of the fifteen at host level, and they go for the same
+    # on this gh -- but so are thirteen of the sixteen at host level, and they go for the same
     # reason. `oauth_token` is what the subtree is for and stays.
     document["github.com"]["users"]["nobody"]["api_host"] = "127.0.0.1"
     document["github.com"]["users"]["nobody"]["git_protocol"] = "ssh"
@@ -910,11 +910,11 @@ def test_the_gh_steering_key_list_names_every_key_gh_writes_host_level() -> None
     It is `gh`'s own configuration surface -- every key `gh config` manages -- because that set
     is what `hosts.yml` can carry and what `gh` resolves out of it host-level. Measured two ways,
     against `gh version 2.101.0`, where the two came apart, and again against 2.103.2 for the
-    key 2.103.0 added. Fourteen of the fifteen by `gh config set -h <host> <key> <value>`, which
+    key 2.103.0 added. Fourteen of the sixteen by `gh config set -h <host> <key> <value>`, which
     writes them into `hosts.yml` rather than into `config.yml`, with a value each key accepts --
     the easy thing to get wrong, since `gh config set` validates the enum-valued keys, so a probe
-    passing a placeholder is refused for ten of the fifteen, and a probe that swallows the
-    refusal reports only the five free-form ones and calls that the closed set.
+    passing a placeholder is refused for eleven of the sixteen, and a probe that swallows the
+    refusal reports only five free-form ones and calls that the closed set.
 
     `clipboard` is the fourteenth and is named on the other measurement (#231): `gh config set
     -h` refuses it (`--host cannot be used when setting clipboard`), so `gh`'s own writer will
@@ -929,11 +929,17 @@ def test_the_gh_steering_key_list_names_every_key_gh_writes_host_level() -> None
     thirteen before `clipboard`. It is a preference over which kind of token `gh auth login`
     asks for, not a token, so naming it takes nothing the file is kept for.
 
+    `refresh_log_path` is the sixteenth, added by 2.107.0, and the second named on the other
+    measurement: `gh` declares it global-only, as it does `clipboard`, so `-h` refuses it and the
+    `docker` step proves it by planting it and reading it back. It is a path `gh` appends a
+    token-refresh log to, and by 2.108.0's source the writer of that log never reads it from a
+    host entry -- named all the same, on `clipboard`'s terms.
+
     So what survives the sweep is what `gh config` does not manage: `oauth_token`, `user` and
     the `users:` subtree. The `docker` CI job re-takes both measurements off the image's own
-    `gh` on every pull request, so a release that adds a sixteenth key fails there -- which is
-    how `clipboard` and `expiring_credentials` were found. Dropping one here has to be a
-    deliberate edit in both places."""
+    `gh` on every pull request, so a release that adds a seventeenth key fails there -- which is
+    how `clipboard`, `expiring_credentials` and `refresh_log_path` were found. Dropping one here
+    has to be a deliberate edit in both places."""
     advertised = {
         "api_host",
         "git_protocol",
@@ -941,6 +947,7 @@ def test_the_gh_steering_key_list_names_every_key_gh_writes_host_level() -> None
         "prompt",
         "prefer_editor_prompt",
         "expiring_credentials",
+        "refresh_log_path",
         "pager",
         "http_unix_socket",
         "browser",
@@ -952,10 +959,11 @@ def test_the_gh_steering_key_list_names_every_key_gh_writes_host_level() -> None
         "telemetry",
     }
     assert advertised == GH_HOSTS_STEERING_KEYS
-    # The one `gh config set -h` refuses, pinned by name rather than left in the set above: it
-    # is named for what `gh` reads back out of a planted `hosts.yml`, not for what `gh` writes,
+    # The two `gh config set -h` refuses, pinned by name rather than left in the set above: they
+    # are named for what `gh` reads back out of a planted `hosts.yml`, not for what `gh` writes,
     # and the `docker` step measures those two halves separately for that reason.
     assert "clipboard" in GH_HOSTS_STEERING_KEYS
+    assert "refresh_log_path" in GH_HOSTS_STEERING_KEYS
     # Never the credential keys: they are what the file is kept for, and `-h` cannot write them.
     assert GH_HOSTS_STEERING_KEYS.isdisjoint({"oauth_token", "user", "users"})
     # The file is edited, never listed for removal: #151 pinned it and #173 kept it.
