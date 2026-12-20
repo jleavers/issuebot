@@ -385,18 +385,19 @@ def test_ci_asks_the_images_own_gh_which_keys_this_position_carries() -> None:
 
     The `set` half carries a value each key accepts, which is most of that measurement and
     the easy thing to get wrong: `gh config set` validates the enum-valued keys, so a probe
-    passing a placeholder is refused for ten of the fifteen -- and a `|| true` would report
-    only the five free-form ones and call that the closed set. No `|| true`, so a set refused
+    passing a placeholder is refused for eleven of the sixteen -- and a `|| true` would report
+    only five free-form ones and call that the closed set. No `|| true`, so a set refused
     for anything but the one reason below fails the step.
 
     That reason is the rest of the measurement, and #231 is why it exists: `clipboard`, added
     by gh 2.101.0, is the first key gh declines to write host-level at all (`--host cannot be
     used when setting clipboard`), and it is in the sweep list anyway because `hosts.yml` can
-    carry it and gh resolves a planted value from it ahead of the hostname-less lookup. So the
-    step collects the keys gh declines -- from gh own refusal, not from a name hard-coded here
-    -- subtracts exactly those from the `written` comparison, and then proves each one by
-    planting it and reading it back. Without that last half the equality below would have had
-    to slacken to a subset, which is the check that notices a key moving to config.yml."""
+    carry it and gh resolves a planted value from it ahead of the hostname-less lookup;
+    `refresh_log_path`, added by 2.107.0, is the second. So the step collects the keys gh
+    declines -- from gh own refusal, not from a name hard-coded here -- subtracts exactly those
+    from the `written` comparison, and then proves each one by planting it and reading it back.
+    Without that last half the equality below would have had to slacken to a subset, which is
+    the check that notices a key moving to config.yml."""
     assert "every gh config key is named by the hosts.yml sweep, and gh resolves them there" in CI
     assert 'keys=$(gh config --help | sed -n "s/^- .\\([a-z_]*\\).:.*/\\1/p")' in CI
     assert "from issuebot.agent.runas import GH_HOSTS_STEERING_KEYS" in CI
@@ -414,16 +415,16 @@ def test_ci_asks_the_images_own_gh_which_keys_this_position_carries() -> None:
     assert 'echo "gh config set -h github.com $key $value failed, and not over --host"' in CI
     # Equality, not a subset: a subset check cannot notice a key gh moved back to config.yml,
     # which is half of what the list claims. `refused` is collected at runtime from gh's own
-    # refusals, so a gh that starts writing `clipboard` host-level again leaves it empty and
-    # the equality then holds over all fifteen -- which is the right answer, the list being
-    # unchanged. What lapses in that world is the read-back proof below, since it iterates
-    # `refused`: the key would be back to being justified by what gh writes, which is what the
-    # comparison on this line measures.
+    # refusals, so a gh that starts writing `clipboard` and `refresh_log_path` host-level leaves
+    # it empty and the equality then holds over all sixteen -- which is the right answer, the
+    # list being unchanged. What lapses in that world is the read-back proof below, since it
+    # iterates `refused`: the keys would be back to being justified by what gh writes, which is
+    # what the comparison on this line measures.
     assert "if written != named - refused:" in CI
     assert "if advertised - written - refused:" in CI
     # And each declined key proved by what gh reads back, which is why it is in the list. The
     # two lookups are compared against each other and not against a literal, so this holds for
-    # the next declined key whatever gh defaults it to: five of the fifteen already default to
+    # the next declined key whatever gh defaults it to: four of the sixteen default to
     # `disabled`, and a literal would fail on those without the sweep being wrong at all.
     assert "for key in $refused; do" in CI
     assert "before=$(gh config get $key)" in CI
@@ -432,8 +433,9 @@ def test_ci_asks_the_images_own_gh_which_keys_this_position_carries() -> None:
     assert 'test "$(gh config get $key)" != disabled' not in CI
     # And the extraction must not shrink silently when a help line is reformatted. The floor
     # tracks the count it guards: thirteen keys until 2.101.0 added `clipboard`, fourteen until
-    # 2.103.0 added `expiring_credentials`, fifteen since.
-    assert 'test "$(printf "%s\\n" "$keys" | wc -l)" -ge 15' in CI
+    # 2.103.0 added `expiring_credentials`, fifteen until 2.107.0 added `refresh_log_path`,
+    # sixteen since.
+    assert 'test "$(printf "%s\\n" "$keys" | wc -l)" -ge 16' in CI
     # And git_protocol by what gh resolves rather than by what it writes.
     assert 'test "$(gh config get -h github.com git_protocol)" = ssh' in CI
     assert 'test "$(gh config get git_protocol)" = https' in CI
